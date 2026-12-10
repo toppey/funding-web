@@ -91,9 +91,14 @@
     return projects[0];
   }
 
-  function buildPublicUrl(projectId) {
+  function buildPublicUrl(project) {
+    const id = typeof project === 'string' ? project : project.id;
     const base = location.href.replace(/admin\.html.*$/, '');
-    return `${base}?p=${encodeURIComponent(projectId)}`;
+    const imgKey = typeof project === 'object' ? (project.previewImageUrl || project.artworkUrl || '') : '';
+    // เติม &v=... ตามรหัสไฟล์รูปล่าสุด เพื่อไม่ให้ LINE ดึงภาพแคชเก่าเวลาเปลี่ยนรูปปก
+    const match = String(imgKey).match(/\/d\/([a-zA-Z0-9_-]{6})/);
+    const vParam = match ? `&v=${match[1]}` : '';
+    return `${base}?p=${encodeURIComponent(id)}${vParam}`;
   }
 
   function render() {
@@ -114,7 +119,7 @@
     el.admTarget.textContent = formatNumber(target);
     el.admRemaining.textContent = formatNumber(remaining);
 
-    const publicUrl = buildPublicUrl(project.id);
+    const publicUrl = buildPublicUrl(project);
     el.shareUrlInput.value = publicUrl;
     el.openPublicBtn.href = publicUrl;
 
