@@ -124,7 +124,7 @@
           <li class="supporter-item">
             <div>
               <div class="supporter-name">${escapeHtml(s.name)}</div>
-              <div class="supporter-time">${escapeHtml(s.time)}</div>
+              <div class="supporter-time">${escapeHtml(window.DataStore.formatThaiDateTime(s.time))}</div>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
               <span class="supporter-amount">+${formatNumber(s.amount)} ฿</span>
@@ -259,8 +259,7 @@
     const amount = Number(el.adminSupporterAmount.value);
     if (!name || !Number.isFinite(amount) || amount <= 0) return;
 
-    const now = new Date();
-    const timeStr = `${now.getDate()}/${now.getMonth() + 1} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const timeStr = window.DataStore.formatThaiDateTime(new Date());
 
     el.addSupporterSubmitBtn.disabled = true;
     el.addSupporterSubmitBtn.textContent = 'กำลังบันทึก...';

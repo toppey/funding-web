@@ -143,7 +143,7 @@
           <li class="supporter-item">
             <div>
               <div class="supporter-name">${escapeHtml(s.name)}</div>
-              <div class="supporter-time">${escapeHtml(s.time)}</div>
+              <div class="supporter-time">${escapeHtml(window.DataStore.formatThaiDateTime(s.time))}</div>
             </div>
             <span class="supporter-amount">+${formatNumber(s.amount)} ฿</span>
           </li>

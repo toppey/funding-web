@@ -181,6 +181,32 @@
     });
   }
 
+  const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+  function formatThaiDateTime(raw) {
+    if (!raw) return '';
+    if (raw instanceof Date && !isNaN(raw.getTime())) {
+      const d = raw;
+      const day = d.getDate();
+      const month = THAI_MONTHS[d.getMonth()];
+      const yearBE = d.getFullYear() + 543;
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${day} ${month} ${yearBE} ${hh}:${mm} น.`;
+    }
+    const str = String(raw).trim();
+    // ลบวงเล็บท้ายเช่น (เวลาอินโดจีน) หรือ (Indochina Time) เพื่อให้ทุกเบราว์เซอร์แปลง Date ได้
+    const cleaned = str.replace(/\s*\([^)]*\)\s*$/, '');
+    // แปลงเฉพาะกรณีเป็นรูปแบบวันที่มาตรฐาน (ISO หรือ GMT/UTC date string จาก Google Sheets)
+    if (/^\d{4}-\d{2}-\d{2}T/.test(cleaned) || /GMT|UTC|^[A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{4}/.test(cleaned)) {
+      const parsed = new Date(cleaned);
+      if (!isNaN(parsed.getTime())) {
+        return formatThaiDateTime(parsed);
+      }
+    }
+    return str;
+  }
+
   window.DataStore = {
     isCloudMode,
     fetchProjects,
@@ -191,5 +217,6 @@
     uploadArtwork,
     verifyPin,
     resetLocalDemo,
+    formatThaiDateTime,
   };
 })();
