@@ -79,7 +79,7 @@
   }
 
   function buildPublicUrl(projectId) {
-    const base = location.href.replace(/admin\.html.*$/, 'index.html');
+    const base = location.href.replace(/admin\.html.*$/, '');
     return `${base}?p=${encodeURIComponent(projectId)}`;
   }
 
