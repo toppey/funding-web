@@ -790,5 +790,29 @@ input[type='number'] {
   height: auto;
 }
 
+/* Floating Back-to-Admin button (visible only when opened from Admin) */
+.back-admin-pill {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 14px;
+  z-index: 800;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.back-admin-pill:active {
+  transform: scale(0.97);
+}
+
+
 
 

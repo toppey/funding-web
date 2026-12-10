@@ -132,7 +132,7 @@
 
     const publicUrl = buildPublicUrl(project);
     el.shareUrlInput.value = publicUrl;
-    el.openPublicBtn.href = publicUrl;
+    el.openPublicBtn.href = `${publicUrl}&from=admin`;
 
     el.projectSelect.innerHTML = projects
       .map(

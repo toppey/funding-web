@@ -323,6 +323,11 @@
 
   function revealApp() {
     if (el.appMain) el.appMain.style.opacity = '1';
+    const params = new URLSearchParams(location.search);
+    const backBtn = document.getElementById('backToAdminBtn');
+    if (backBtn && params.get('from') === 'admin') {
+      backBtn.style.display = 'inline-flex';
+    }
   }
 
   async function init() {

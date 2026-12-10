@@ -23,6 +23,11 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- ปุ่มกลับหน้า Admin (แสดงเฉพาะเมื่อกดเปิดมาจากหน้า Admin เท่านั้น ผู้สนับสนุนทั่วไปจะไม่เห็น) -->
+  <a id="backToAdminBtn" href="admin.html" class="back-admin-pill" style="display: none;">
+    ← กลับหน้า Admin
+  </a>
+
   <main id="appMain" class="container" style="opacity: 0; transition: opacity 0.15s ease;">
     <!-- Layout หลัก: รูป Artwork เต็มหน้า + กล่องยอดและฟอร์มสนับสนุนในพื้นที่ว่างด้านล่าง -->
     <section id="posterShell" class="poster-shell">
