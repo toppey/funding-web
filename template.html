@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="container">
+  <main id="appMain" class="container" style="opacity: 0; transition: opacity 0.15s ease;">
     <!-- Layout หลัก: รูป Artwork เต็มหน้า + กล่องยอดและฟอร์มสนับสนุนในพื้นที่ว่างด้านล่าง -->
     <section id="posterShell" class="poster-shell">
       <div id="posterOverlay" class="poster-overlay">
@@ -28,11 +28,11 @@
             <div class="raised-block">
               <span class="raised-label">ยอดสนับสนุนปัจจุบัน</span>
               <div class="raised-amount">
-                <span id="raisedAmount">0</span> <span class="currency">บาท</span>
+                <span id="raisedAmount">-</span> <span class="currency">บาท</span>
               </div>
             </div>
             <div class="target-label">
-              เป้าหมาย <strong id="targetAmount">3,800</strong> บาท<br />
+              เป้าหมาย <strong id="targetAmount">-</strong> บาท<br />
               (<span id="percentText">0%</span>)
             </div>
           </div>
@@ -43,7 +43,7 @@
 
           <div id="remainingBanner" class="remaining-banner">
             <span id="remainingLabel">ยอดที่ยังขาดอีก</span>
-            <strong id="remainingAmount">3,800 บาท</strong>
+            <strong id="remainingAmount">- บาท</strong>
           </div>
         </div>
 
@@ -157,6 +157,7 @@
   <script src="config.js"></script>
   <script src="promptpay.js"></script>
   <script src="data-store.js"></script>
+  <!-- INITIAL_DATA_SCRIPT -->
   <script src="app.js"></script>
 </body>
 </html>

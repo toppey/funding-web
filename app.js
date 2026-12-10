@@ -5,6 +5,7 @@
   let currentLineMessage = '';
 
   const el = {
+    appMain: document.getElementById('appMain'),
     posterShell: document.getElementById('posterShell'),
     posterOverlay: document.getElementById('posterOverlay'),
     fallbackTitle: document.getElementById('fallbackTitle'),
@@ -320,13 +321,38 @@
     copyToClipboard(cleanNum, `คัดลอกเลข ${cleanNum} แล้ว`);
   });
 
+  function revealApp() {
+    if (el.appMain) el.appMain.style.opacity = '1';
+  }
+
   async function init() {
+    // ถ้า Vercel SSR ส่งข้อมูลโครงการมาพร้อมหน้า HTML แล้ว แสดงผลทันทีไม่ต้องรอโหลด (ไม่กระพริบไปโครงการอื่น)
+    if (Array.isArray(window.__INITIAL_PROJECTS__) && window.__INITIAL_PROJECTS__.length > 0) {
+      projects = window.__INITIAL_PROJECTS__;
+      activeProject = pickActiveProject(projects);
+      render();
+      revealApp();
+      // ดึงข้อมูลสดจาก Google Sheets เบื้องหลังเผื่อมียอดใหม่ล่าสุด
+      window.DataStore.fetchProjects()
+        .then((fresh) => {
+          if (Array.isArray(fresh) && fresh.length > 0) {
+            projects = fresh;
+            activeProject = pickActiveProject(projects);
+            render();
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
     try {
       projects = await window.DataStore.fetchProjects();
       activeProject = pickActiveProject(projects);
       render();
     } catch (err) {
       showToast(err.message || 'โหลดข้อมูลไม่สำเร็จ');
+    } finally {
+      revealApp();
     }
   }
 

@@ -99,6 +99,14 @@ module.exports = async function handler(req, res) {
 
   html = html.replace(/<!-- OG_TAGS_START -->[\s\S]*?<!-- OG_TAGS_END -->/, ogTags);
 
+  if (projects.length > 0) {
+    const safeJson = JSON.stringify(projects).replace(/</g, '\\u003c');
+    html = html.replace(
+      '<!-- INITIAL_DATA_SCRIPT -->',
+      `<script>window.__INITIAL_PROJECTS__ = ${safeJson};</script>`
+    );
+  }
+
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
   res.status(200).send(html);
