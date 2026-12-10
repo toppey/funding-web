@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการโครงการ (Admin)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="admin-page">
+    <header class="admin-topbar">
+      <div>
+        <h1>จัดการโครงการ (Admin)</h1>
+        <div id="modeBadge" class="mode-badge">กำลังโหลด...</div>
+      </div>
+      <a id="openPublicBtn" href="index.html" target="_blank" class="btn btn-outline btn-sm">
+        ดูหน้าผู้สนับสนุน
+      </a>
+    </header>
+
+    <!-- PIN Gate (แสดงเฉพาะตอนเชื่อมต่อ Google Sheets) -->
+    <section id="pinGate" class="card" style="display: none;">
+      <div class="section-title">เข้าสู่ระบบเจ้าของโครงการ</div>
+      <form id="pinForm">
+        <div class="form-group">
+          <label class="form-label" for="pinInput">รหัส PIN สำหรับจัดการ Google Sheets</label>
+          <input type="password" id="pinInput" class="form-input" placeholder="กรอกรหัส PIN" required />
+        </div>
+        <button type="submit" class="btn btn-primary">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+
+    <!-- เนื้อหาหลักของ Admin -->
+    <div id="adminContent">
+      <!-- เลือกโครงการ + ลิงก์แชร์ใน LINE -->
+      <section class="card">
+        <div class="form-label">เลือกโครงการที่ต้องการจัดการ</div>
+        <div class="project-bar">
+          <select id="projectSelect" class="form-input"></select>
+          <button type="button" id="newProjectBtn" class="btn btn-primary btn-sm">+ สร้างใหม่</button>
+        </div>
+
+        <div class="share-box">
+          <div class="form-label" style="margin-bottom: 0;">ลิงก์สำหรับส่งให้ผู้สนับสนุนใน LINE (ไม่มีปุ่ม Admin)</div>
+          <div class="share-url-row">
+            <input type="text" id="shareUrlInput" class="form-input" readonly />
+            <button type="button" id="copyShareUrlBtn" class="btn btn-line btn-sm">คัดลอกลิงก์</button>
+          </div>
+        </div>
+
+        <!-- สรุปยอดสั้นๆ -->
+        <div class="progress-numbers" style="margin-bottom: 6px;">
+          <div class="raised-block">
+            <span class="raised-label">ยอดสนับสนุนปัจจุบัน</span>
+            <div class="raised-amount" style="font-size: 22px;">
+              <span id="admRaised">0</span> <span class="currency">บาท</span>
+            </div>
+          </div>
+          <div class="target-label">
+            เป้าหมาย <strong id="admTarget">0</strong> บาท<br />
+            ขาดอีก <strong id="admRemaining" style="color: #b45309;">0</strong> บาท
+          </div>
+        </div>
+      </section>
+
+      <!-- บันทึกยอดสนับสนุนเมื่อได้รับสลิปทาง LINE -->
+      <section class="card">
+        <form id="addSupporterForm">
+          <div class="section-title">+ บันทึกยอดสนับสนุน (เมื่อได้รับสลิปทาง LINE)</div>
+          <div class="admin-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="adminSupporterName">ชื่อผู้สนับสนุน</label>
+              <input type="text" id="adminSupporterName" class="form-input" placeholder="เช่น คุณบอย" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="adminSupporterAmount">จำนวนเงิน (บาท)</label>
+              <input type="number" id="adminSupporterAmount" class="form-input" placeholder="1000" min="1" required />
+            </div>
+          </div>
+          <button type="submit" id="addSupporterSubmitBtn" class="btn btn-primary">
+            บันทึกยอดเข้าโครงการนี้
+          </button>
+        </form>
+
+        <hr class="admin-divider" />
+
+        <div class="section-title">
+          <span>ร่วมอนุโมทนาบุญผู้สนับสนุน (<span id="supporterCount">0</span>)</span>
+        </div>
+        <ul id="supporterList" class="supporter-list"></ul>
+      </section>
+
+      <!-- ตั้งค่าโครงการ & อัปโหลด Artwork -->
+      <section class="card">
+        <form id="configForm">
+          <div class="section-title">ตั้งค่าโครงการ &amp; รูป Artwork</div>
+
+          <div class="artwork-upload-box">
+            <label class="form-label" for="cfgArtworkFile">อัปโหลดรูป Artwork (แนวตั้ง 9:16 เหลือที่ว่างด้านล่าง)</label>
+            <input type="file" id="cfgArtworkFile" accept="image/*" style="width: 100%; font-size: 13px;" />
+            <div class="artwork-preview-row">
+              <img id="artworkThumb" class="artwork-thumb" alt="ตัวอย่าง Artwork" />
+              <div style="flex: 1;">
+                <div id="artworkStatusText" class="helper-text">ใช้รูป Artwork ปัจจุบัน</div>
+                <button type="button" id="clearArtworkBtn" class="btn-danger-text" style="padding-left: 0; margin-top: 4px;">
+                  ลบรูป Artwork
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgTitle">ชื่อโครงการ (ใช้ใส่ในข้อความแจ้งโอน LINE)</label>
+            <input type="text" id="cfgTitle" class="form-input" required />
+          </div>
+
+          <div class="admin-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="cfgTarget">ยอดเป้าหมาย (บาท)</label>
+              <input type="number" id="cfgTarget" class="form-input" min="1" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cfgPromptPay">เบอร์พร้อมเพย์ (สำหรับสร้าง QR)</label>
+              <input type="text" id="cfgPromptPay" class="form-input" placeholder="0812345678" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgAccountName">ชื่อบัญชี</label>
+            <input type="text" id="cfgAccountName" class="form-input" required />
+          </div>
+
+          <div class="admin-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="cfgBankName">ชื่อธนาคาร</label>
+              <input type="text" id="cfgBankName" class="form-input" placeholder="เช่น ธนาคารกสิกรไทย" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cfgBankAccount">เลขบัญชี (ไม่บังคับ — เผื่อกดคัดลอก)</label>
+              <input type="text" id="cfgBankAccount" class="form-input" placeholder="เว้นว่าง = ใช้เบอร์พร้อมเพย์" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfgLineUrl">ลิงก์ LINE หรือ LINE OA (เว้นว่าง = เลือกห้องแชทกลุ่ม LINE)</label>
+            <input type="text" id="cfgLineUrl" class="form-input" placeholder="เช่น @your_oa หรือ https://line.me/ti/p/..." />
+          </div>
+
+          <div class="qr-action-row" style="margin-bottom: 10px;">
+            <button type="submit" id="saveProjectBtn" class="btn btn-primary btn-sm" style="width: 100%;">
+              บันทึกโครงการ
+            </button>
+            <button type="button" id="deleteProjectBtn" class="btn btn-danger btn-sm" style="width: 100%;">
+              ลบโครงการนี้
+            </button>
+          </div>
+
+          <div id="localToolsRow" class="qr-action-row">
+            <button type="button" id="exportDataBtn" class="btn btn-outline btn-sm" style="width: 100%;">
+              ส่งออกข้อมูล (JSON)
+            </button>
+            <button type="button" id="resetDemoBtn" class="btn btn-outline btn-sm" style="width: 100%;">
+              รีเซ็ตค่าเริ่มต้น
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="promptpay.js"></script>
+  <script src="data-store.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

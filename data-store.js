@@ -1,0 +1,195 @@
+/**
+ * Shared Data Layer: supports both Google Sheets (via GAS Web App) and Local Mode (localStorage).
+ */
+(function () {
+  const STORAGE_KEY = 'funding_web_projects_v3';
+
+  const DEFAULT_PROJECTS = [
+    {
+      id: 'cubase-pro16',
+      title: 'อัพเดทซอฟต์แวร์ Cubase Pro 16',
+      targetAmount: 3800,
+      artworkUrl: 'assets/cubase-pro16.jpg',
+      promptPayId: '0812345678',
+      accountName: 'นายสมชาย ตัวอย่าง',
+      bankName: 'ธนาคารกสิกรไทย',
+      bankAccountNumber: '',
+      lineUrl: '',
+      supporters: [
+        { id: '1', name: 'พี่เอก', amount: 1000, time: 'วันนี้ 10:15' },
+        { id: '2', name: 'น้องมิ้น', amount: 500, time: 'วันนี้ 13:40' },
+      ],
+    },
+  ];
+
+  function getApiUrl() {
+    return (window.APP_CONFIG && window.APP_CONFIG.GAS_API_URL || '').trim();
+  }
+
+  function isCloudMode() {
+    return Boolean(getApiUrl());
+  }
+
+  function loadLocalProjects() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+  }
+
+  function saveLocalProjects(projects) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+  }
+
+  async function gasPost(payload) {
+    const url = getApiUrl();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data || data.ok === false) {
+      throw new Error((data && data.error) || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ Google Sheets');
+    }
+    return data;
+  }
+
+  async function fetchProjects() {
+    if (!isCloudMode()) {
+      return loadLocalProjects();
+    }
+    const url = `${getApiUrl()}?action=getData&t=${Date.now()}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data || data.ok === false) {
+      throw new Error((data && data.error) || 'ไม่สามารถดึงข้อมูลจาก Google Sheets ได้');
+    }
+    return Array.isArray(data.projects) ? data.projects : [];
+  }
+
+  async function saveProject(project, pin) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects();
+      const idx = list.findIndex((p) => p.id === project.id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...project };
+      } else {
+        list.push({ ...project, supporters: project.supporters || [] });
+      }
+      saveLocalProjects(list);
+      return list;
+    }
+    const res = await gasPost({ action: 'saveProject', pin, project });
+    return res.projects;
+  }
+
+  async function deleteProject(projectId, pin) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects().filter((p) => p.id !== projectId);
+      saveLocalProjects(list.length > 0 ? list : JSON.parse(JSON.stringify(DEFAULT_PROJECTS)));
+      return loadLocalProjects();
+    }
+    const res = await gasPost({ action: 'deleteProject', pin, projectId });
+    return res.projects;
+  }
+
+  async function addSupporter(projectId, supporter, pin) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects();
+      const target = list.find((p) => p.id === projectId);
+      if (target) {
+        target.supporters = target.supporters || [];
+        target.supporters.push(supporter);
+        saveLocalProjects(list);
+      }
+      return list;
+    }
+    const res = await gasPost({ action: 'addSupporter', pin, projectId, supporter });
+    return res.projects;
+  }
+
+  async function deleteSupporter(projectId, supporterId, pin) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects();
+      const target = list.find((p) => p.id === projectId);
+      if (target && Array.isArray(target.supporters)) {
+        target.supporters = target.supporters.filter((s) => String(s.id) !== String(supporterId));
+        saveLocalProjects(list);
+      }
+      return list;
+    }
+    const res = await gasPost({ action: 'deleteSupporter', pin, projectId, supporterId });
+    return res.projects;
+  }
+
+  async function uploadArtwork(file, projectId, pin) {
+    const dataUrl = await compressImageFile(file);
+    if (!isCloudMode()) {
+      return dataUrl;
+    }
+    const base64 = dataUrl.split(',')[1];
+    const res = await gasPost({
+      action: 'uploadArtwork',
+      pin,
+      projectId,
+      mimeType: 'image/jpeg',
+      fileName: `${projectId}-${Date.now()}.jpg`,
+      base64,
+    });
+    return res.url;
+  }
+
+  async function verifyPin(pin) {
+    if (!isCloudMode()) return true;
+    const res = await gasPost({ action: 'verifyPin', pin });
+    return Boolean(res.ok);
+  }
+
+  function resetLocalDemo() {
+    const fresh = JSON.parse(JSON.stringify(DEFAULT_PROJECTS));
+    saveLocalProjects(fresh);
+    return fresh;
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ'));
+        img.onload = () => {
+          const maxW = 900;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.DataStore = {
+    isCloudMode,
+    fetchProjects,
+    saveProject,
+    deleteProject,
+    addSupporter,
+    deleteSupporter,
+    uploadArtwork,
+    verifyPin,
+    resetLocalDemo,
+  };
+})();

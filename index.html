@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ร่วมสนับสนุน Cubase Pro 16</title>
+
+  <!-- Open Graph สำหรับส่งลิงก์ใน LINE -->
+  <meta property="og:title" content="ร่วมสนับสนุนอัพเดท Cubase Pro 16 (ราคา 3,800 บาท)" />
+  <meta property="og:description" content="คลิกดูยอดที่ยังขาด และสร้าง QR พร้อมเพย์เพื่อร่วมสนับสนุนได้ทันที" />
+  <meta property="og:image" content="https://toppey.github.io/funding-web/assets/cubase-pro16.jpg" />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <!-- Layout หลัก: รูป Artwork เต็มหน้า + กล่องยอดและฟอร์มสนับสนุนในพื้นที่ว่างด้านล่าง -->
+    <section id="posterShell" class="poster-shell">
+      <div id="posterOverlay" class="poster-overlay">
+        <h1 id="fallbackTitle" class="fallback-title"></h1>
+
+        <!-- กล่องแสดงยอดสนับสนุนปัจจุบัน & ยอดที่ยังขาด -->
+        <div class="overlay-card">
+          <div class="progress-numbers">
+            <div class="raised-block">
+              <span class="raised-label">ยอดสนับสนุนปัจจุบัน</span>
+              <div class="raised-amount">
+                <span id="raisedAmount">0</span> <span class="currency">บาท</span>
+              </div>
+            </div>
+            <div class="target-label">
+              เป้าหมาย <strong id="targetAmount">3,800</strong> บาท<br />
+              (<span id="percentText">0%</span>)
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+
+          <div id="remainingBanner" class="remaining-banner">
+            <span id="remainingLabel">ยอดที่ยังขาดอีก</span>
+            <strong id="remainingAmount">3,800 บาท</strong>
+          </div>
+        </div>
+
+        <!-- ฟอร์มสนับสนุนแบบกระชับ (จะซ่อนอัตโนมัติเมื่อยอดครบเป้าหมาย) -->
+        <div id="supportCard" class="overlay-card">
+          <form id="supportForm">
+            <div class="form-group">
+              <label class="form-label" for="amountInput">จำนวนเงินที่ต้องการสนับสนุน</label>
+              <div class="input-wrap">
+                <input
+                  type="number"
+                  id="amountInput"
+                  class="form-input has-suffix"
+                  placeholder="เช่น 300 หรือ 1000"
+                  min="1"
+                  step="any"
+                  inputmode="decimal"
+                  required
+                />
+                <span class="input-suffix">บาท</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="supporterNameInput">ชื่อผู้สนับสนุน (ไม่บังคับ — ใช้ใส่ในข้อความแจ้งโอน)</label>
+              <input
+                type="text"
+                id="supporterNameInput"
+                class="form-input"
+                placeholder="เช่น นัท, พี่เอ (เว้นว่างได้)"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+              สร้าง QR Code พร้อมเพย์เพื่อสนับสนุน
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- รายชื่อผู้ร่วมสนับสนุน (เมื่อครบเป้าหมายจะย้ายขึ้นไปแทนฟอร์มสนับสนุนบนโปสเตอร์อัตโนมัติ) -->
+    <div id="belowSection" class="below-section">
+      <section id="supportersCard" class="card">
+        <div class="section-title">
+          <span>ร่วมอนุโมทนาบุญผู้สนับสนุน (<span id="supporterCount">0</span>)</span>
+        </div>
+        <ul id="supporterList" class="supporter-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal แสดง Dynamic PromptPay QR + ปุ่มแจ้งโอนทาง LINE -->
+  <div id="qrModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="PromptPay QR Code">
+    <div class="qr-modal">
+      <div class="qr-header">
+        <div>
+          <div class="qr-header-title">THAI QR PAYMENT • พร้อมเพย์</div>
+          <div class="qr-header-sub">ฝังยอดเงินอัตโนมัติ สแกนแล้วโอนได้เลย</div>
+        </div>
+        <button type="button" id="closeQrBtn" class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: #fff;">
+          ปิด
+        </button>
+      </div>
+
+      <div class="qr-body">
+        <div class="qr-amount-display"><span id="qrAmountText">0</span> บาท</div>
+        <div class="qr-recipient">
+          ชื่อบัญชี: <strong id="qrAccountName">-</strong><br />
+          พร้อมเพย์: <span id="qrPromptPayDisplay">-</span>
+        </div>
+
+        <div class="qr-image-frame">
+          <img id="qrImage" alt="PromptPay QR Code" />
+        </div>
+        <div class="qr-tip">
+          ใน LINE: กดปุ่ม "บันทึกรูป QR" หรือกดค้างที่รูป/แคปหน้าจอ เพื่อนำไปสแกนในแอปธนาคาร
+        </div>
+
+        <div class="qr-actions">
+          <a id="lineNotifyLink" href="#" target="_blank" rel="noopener" class="btn btn-line">
+            แจ้งโอนและส่งสลิปทาง LINE
+          </a>
+
+          <div class="qr-action-row">
+            <button type="button" id="downloadQrBtn" class="btn btn-outline btn-sm" style="width: 100%;">
+              บันทึกรูป QR
+            </button>
+            <button type="button" id="copyLineMsgBtn" class="btn btn-outline btn-sm" style="width: 100%;">
+              คัดลอกข้อความแจ้งโอน
+            </button>
+          </div>
+        </div>
+
+        <div class="bank-fallback">
+          <div class="bank-fallback-info">
+            <strong id="bankNameDisplay">-</strong>
+            <span id="bankAccountLabel">พร้อมเพย์</span>: <span id="bankAccountDisplay">-</span>
+          </div>
+          <button type="button" id="copyAccountBtn" class="btn btn-outline btn-sm">
+            คัดลอกเลข
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="config.js"></script>
+  <script src="promptpay.js"></script>
+  <script src="data-store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
