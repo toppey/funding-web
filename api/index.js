@@ -4,6 +4,10 @@ const path = require('path');
 const GAS_API_URL =
   'https://script.google.com/macros/s/AKfycbyutEb7TTud5GUaPGcmpitTQ52Ndh-FaYJFBhkhUdUivr0mWJiRYsAk2ZotPhRIlVTY/exec';
 
+let cachedProjects = [];
+let cachedAt = 0;
+const MEMORY_TTL_MS = 30 * 1000;
+
 function escapeAttr(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -16,7 +20,7 @@ function formatNum(n) {
   return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 }
 
-async function fetchProjectsWithTimeout(ms) {
+async function fetchOnce(ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -24,14 +28,39 @@ async function fetchProjectsWithTimeout(ms) {
       signal: controller.signal,
       redirect: 'follow',
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data.projects) ? data.projects : [];
+    if (Array.isArray(data.projects) && data.projects.length > 0) {
+      return data.projects;
+    }
+    return null;
   } catch (_) {
-    return [];
+    return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function getProjects() {
+  const now = Date.now();
+  if (cachedProjects.length > 0 && now - cachedAt < MEMORY_TTL_MS) {
+    return cachedProjects;
+  }
+
+  // ลองดึงจาก Google Sheets สูงสุด 2 ครั้ง (กันกรณี Apps Script ตื่นช้า)
+  let fresh = await fetchOnce(6000);
+  if (!fresh) {
+    fresh = await fetchOnce(6000);
+  }
+
+  if (fresh) {
+    cachedProjects = fresh;
+    cachedAt = Date.now();
+    return cachedProjects;
+  }
+
+  // ถ้าดึงรอบนี้ไม่ทัน ให้ใช้แคชเดิมในหน่วยความจำแทน (ไม่ส่งหน้าเปล่าออกไป)
+  return cachedProjects;
 }
 
 module.exports = async function handler(req, res) {
@@ -44,7 +73,7 @@ module.exports = async function handler(req, res) {
   const fullUrl = origin ? `${origin}${req.url || '/'}` : '';
 
   const requestedId = String((req.query && req.query.p) || '').trim();
-  const projects = await fetchProjectsWithTimeout(8000);
+  const projects = await getProjects();
 
   let project = null;
   if (projects.length > 0) {
@@ -105,9 +134,12 @@ module.exports = async function handler(req, res) {
       '<!-- INITIAL_DATA_SCRIPT -->',
       `<script>window.__INITIAL_PROJECTS__ = ${safeJson};</script>`
     );
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+  } else {
+    // ห้ามแคชกรณีดึงข้อมูลจาก Google Sheets ไม่สำเร็จ
+    res.setHeader('Cache-Control', 'no-store');
   }
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
   res.status(200).send(html);
 };
