@@ -756,4 +756,39 @@ input[type='number'] {
   width: 100%;
 }
 
+/* Thank-You Card Modal & Action */
+.btn-card-text {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+.btn-card-text:hover {
+  background: #dbeafe;
+}
+
+.thankyou-preview-wrap {
+  display: inline-block;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  max-height: 58vh;
+}
+
+.thankyou-preview-wrap img {
+  display: block;
+  max-width: 100%;
+  max-height: 58vh;
+  width: auto;
+  height: auto;
+}
+
+
 

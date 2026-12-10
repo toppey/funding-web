@@ -6,6 +6,9 @@
   let pendingArtworkCleared = false;
   let previewSourceImg = null;
   let pendingPreviewCleared = false;
+  let currentThankYouDataUrl = '';
+  let currentThankYouName = '';
+  let cachedThankYouBg = null;
   let adminPin = sessionStorage.getItem(PIN_SESSION_KEY) || '';
 
   const el = {
@@ -59,6 +62,11 @@
     localToolsRow: document.getElementById('localToolsRow'),
     exportDataBtn: document.getElementById('exportDataBtn'),
     resetDemoBtn: document.getElementById('resetDemoBtn'),
+    thankYouModalBackdrop: document.getElementById('thankYouModalBackdrop'),
+    closeThankYouBtn: document.getElementById('closeThankYouBtn'),
+    thankYouImage: document.getElementById('thankYouImage'),
+    shareThankYouBtn: document.getElementById('shareThankYouBtn'),
+    downloadThankYouBtn: document.getElementById('downloadThankYouBtn'),
     toast: document.getElementById('toast'),
   };
 
@@ -146,6 +154,7 @@
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
               <span class="supporter-amount">+${formatNumber(s.amount)} ฿</span>
+              <button type="button" class="btn-card-text" data-card-id="${escapeHtml(s.id)}">การ์ดขอบคุณ</button>
               <button type="button" class="btn-danger-text" data-delete-id="${escapeHtml(s.id)}">ลบ</button>
             </div>
           </li>
@@ -420,15 +429,14 @@
     el.addSupporterSubmitBtn.disabled = true;
     el.addSupporterSubmitBtn.textContent = 'กำลังบันทึก...';
     try {
-      projects = await window.DataStore.addSupporter(
-        project.id,
-        { id: String(Date.now()), name, amount, time: timeStr },
-        adminPin
-      );
+      const newSupporter = { id: String(Date.now()), name, amount, time: timeStr };
+      projects = await window.DataStore.addSupporter(project.id, newSupporter, adminPin);
       el.adminSupporterName.value = '';
       el.adminSupporterAmount.value = '';
       render();
       showToast(`บันทึกยอด ${formatNumber(amount)} บาท เรียบร้อย`);
+      // เปิดการ์ดขอบคุณให้อัตโนมัติเพื่อให้ส่งเข้า LINE ได้ทันที
+      openThankYouCard(newSupporter, getActiveProject());
     } catch (err) {
       showToast(err.message || 'บันทึกไม่สำเร็จ');
     } finally {
@@ -438,6 +446,15 @@
   });
 
   el.supporterList.addEventListener('click', async (e) => {
+    const cardBtn = e.target.closest('[data-card-id]');
+    if (cardBtn) {
+      const project = getActiveProject();
+      if (!project) return;
+      const supporter = (project.supporters || []).find((s) => String(s.id) === String(cardBtn.dataset.cardId));
+      if (supporter) openThankYouCard(supporter, project);
+      return;
+    }
+
     const btn = e.target.closest('[data-delete-id]');
     if (!btn) return;
     const project = getActiveProject();
@@ -450,6 +467,171 @@
     } catch (err) {
       showToast(err.message || 'ลบไม่สำเร็จ');
     }
+  });
+
+  function loadThankYouBg() {
+    if (cachedThankYouBg) return Promise.resolve(cachedThankYouBg);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        cachedThankYouBg = img;
+        resolve(img);
+      };
+      img.onerror = () => reject(new Error('ไม่สามารถโหลดภาพพื้นหลังการ์ดขอบคุณได้'));
+      img.src = 'assets/thankyou-bg.jpg';
+    });
+  }
+
+  function wrapThaiText(ctx, text, maxWidth) {
+    const str = String(text || '').trim();
+    if (!str) return [];
+    let tokens = [];
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      const segmenter = new Intl.Segmenter('th', { granularity: 'word' });
+      for (const seg of segmenter.segment(str)) {
+        tokens.push(seg.segment);
+      }
+    } else {
+      tokens = str.split(/(\s+)/);
+    }
+
+    const lines = [];
+    let current = '';
+    for (const tok of tokens) {
+      const test = current + tok;
+      if (ctx.measureText(test.trim()).width <= maxWidth || !current) {
+        current = test;
+      } else {
+        lines.push(current.trim());
+        current = tok.trimStart();
+      }
+    }
+    if (current.trim()) lines.push(current.trim());
+    return lines;
+  }
+
+  async function renderThankYouCardDataUrl(supporter, project) {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    const bg = await loadThankYouBg();
+
+    // วาดความละเอียด 2x (1152x2048) เพื่อความคมชัดของตัวอักษรไทย
+    const W = 1152;
+    const H = 2048;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    ctx.drawImage(bg, 0, 0, W, H);
+
+    const textColor = '#1c2b47';
+    const centerX = W / 2;
+    const maxTextWidth = W * 0.76;
+    const boxCenterY = H * 0.665; // กึ่งกลางกล่องโปร่งแสงในภาพพื้นหลัง
+
+    // ปรับขนาดฟอนต์ชื่อผู้สนับสนุนอัตโนมัติถ้ายาวมาก
+    let nameFontSize = 68;
+    const supporterName = String(supporter.name || '').trim();
+    ctx.font = `700 ${nameFontSize}px "Prompt", sans-serif`;
+    while (nameFontSize > 42 && ctx.measureText(supporterName).width > maxTextWidth) {
+      nameFontSize -= 4;
+      ctx.font = `700 ${nameFontSize}px "Prompt", sans-serif`;
+    }
+
+    const subFontSize = 52;
+    const titleFontSize = 54;
+    const amountFontSize = 54;
+
+    ctx.font = `600 ${titleFontSize}px "Prompt", sans-serif`;
+    const titleLines = wrapThaiText(ctx, project.title || '', maxTextWidth).slice(0, 3);
+    const amountText = `เป็นจำนวนเงิน  ${formatNumber(supporter.amount)} บาท`;
+
+    // คำนวณรายการบรรทัดทั้งหมดเพื่อจัดกึ่งกลางแนวตั้งพอดีกล่อง
+    const items = [
+      { text: supporterName, font: `700 ${nameFontSize}px "Prompt", sans-serif`, lineH: nameFontSize * 1.38 },
+      { text: 'ร่วมสนับสนุน', font: `600 ${subFontSize}px "Prompt", sans-serif`, lineH: subFontSize * 1.48 },
+      ...titleLines.map((line) => ({
+        text: line,
+        font: `600 ${titleFontSize}px "Prompt", sans-serif`,
+        lineH: titleFontSize * 1.35,
+      })),
+      { text: amountText, font: `700 ${amountFontSize}px "Prompt", sans-serif`, lineH: amountFontSize * 1.55, extraTop: 10 },
+    ];
+
+    const totalH = items.reduce((sum, it) => sum + it.lineH + (it.extraTop || 0), 0);
+    let y = boxCenterY - totalH / 2;
+
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const item of items) {
+      y += item.extraTop || 0;
+      ctx.font = item.font;
+      ctx.fillText(item.text, centerX, y + item.lineH / 2);
+      y += item.lineH;
+    }
+
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+
+  async function openThankYouCard(supporter, project) {
+    try {
+      showToast('กำลังสร้างการ์ดขอบคุณ...');
+      currentThankYouDataUrl = await renderThankYouCardDataUrl(supporter, project);
+      currentThankYouName = String(supporter.name || 'supporter').replace(/\s+/g, '_');
+      el.thankYouImage.src = currentThankYouDataUrl;
+      el.thankYouModalBackdrop.classList.add('show');
+    } catch (err) {
+      showToast(err.message || 'สร้างการ์ดขอบคุณไม่สำเร็จ');
+    }
+  }
+
+  function closeThankYouModal() {
+    el.thankYouModalBackdrop.classList.remove('show');
+  }
+
+  el.closeThankYouBtn.addEventListener('click', closeThankYouModal);
+  el.thankYouModalBackdrop.addEventListener('click', (e) => {
+    if (e.target === el.thankYouModalBackdrop) closeThankYouModal();
+  });
+
+  function downloadCurrentThankYou() {
+    if (!currentThankYouDataUrl) return;
+    const a = document.createElement('a');
+    a.href = currentThankYouDataUrl;
+    a.download = `thankyou-${currentThankYouName}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  el.downloadThankYouBtn.addEventListener('click', () => {
+    downloadCurrentThankYou();
+    showToast('บันทึกรูปการ์ดขอบคุณแล้ว');
+  });
+
+  el.shareThankYouBtn.addEventListener('click', async () => {
+    if (!currentThankYouDataUrl) return;
+    try {
+      const res = await fetch(currentThankYouDataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `thankyou-${currentThankYouName}.jpg`, { type: 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'การ์ดขอบคุณผู้สนับสนุน',
+        });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    // ถ้าเบราว์เซอร์ (เช่น บนคอม) ไม่รองรับแชร์ไฟล์ตรง ให้ดาวน์โหลดแทน
+    downloadCurrentThankYou();
+    showToast('บันทึกรูปแล้ว สามารถลากส่งเข้าแชท LINE ได้เลย');
   });
 
   el.configForm.addEventListener('submit', async (e) => {

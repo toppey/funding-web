@@ -207,6 +207,38 @@
     </div>
   </main>
 
+  <!-- Modal แสดงการ์ดขอบคุณพร้อมส่งเข้า LINE -->
+  <div id="thankYouModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="การ์ดขอบคุณผู้สนับสนุน">
+    <div class="qr-modal" style="max-width: 390px;">
+      <div class="qr-header" style="background: #1c2b47;">
+        <div>
+          <div class="qr-header-title">การ์ดขอบคุณผู้สนับสนุน</div>
+          <div class="qr-header-sub">พร้อมส่งเข้าแชท LINE ได้ทันที</div>
+        </div>
+        <button type="button" id="closeThankYouBtn" class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: #fff;">
+          ปิด
+        </button>
+      </div>
+
+      <div class="qr-body" style="padding: 16px;">
+        <div class="thankyou-preview-wrap">
+          <img id="thankYouImage" alt="การ์ดขอบคุณผู้สนับสนุน" />
+        </div>
+        <div class="qr-tip" style="margin-top: 8px; margin-bottom: 12px;">
+          บนมือถือ: กดปุ่ม "แชร์ส่งเข้า LINE" หรือกดค้างที่รูปเพื่อบันทึก
+        </div>
+        <div class="qr-actions">
+          <button type="button" id="shareThankYouBtn" class="btn btn-line">
+            แชร์ส่งเข้า LINE
+          </button>
+          <button type="button" id="downloadThankYouBtn" class="btn btn-outline">
+            บันทึกรูปการ์ด
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script src="config.js"></script>
