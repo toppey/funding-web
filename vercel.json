@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.js": {
-      "includeFiles": "index.html"
+      "includeFiles": "template.html"
     }
   },
   "rewrites": [

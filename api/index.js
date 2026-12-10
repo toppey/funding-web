@@ -35,7 +35,7 @@ async function fetchProjectsWithTimeout(ms) {
 }
 
 module.exports = async function handler(req, res) {
-  const htmlPath = path.join(process.cwd(), 'index.html');
+  const htmlPath = path.join(process.cwd(), 'template.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
 
   const proto = req.headers['x-forwarded-proto'] || 'https';
@@ -44,7 +44,7 @@ module.exports = async function handler(req, res) {
   const fullUrl = origin ? `${origin}${req.url || '/'}` : '';
 
   const requestedId = String((req.query && req.query.p) || '').trim();
-  const projects = await fetchProjectsWithTimeout(4500);
+  const projects = await fetchProjectsWithTimeout(8000);
 
   let project = null;
   if (projects.length > 0) {
@@ -70,7 +70,9 @@ module.exports = async function handler(req, res) {
 
     const rawArt = String(project.artworkUrl || '').trim();
     if (rawArt) {
-      if (/^https?:\/\//i.test(rawArt)) {
+      if (/^https?:\/\/lh3\.googleusercontent\.com\/d\/[^=?]+$/i.test(rawArt)) {
+        ogImage = `${rawArt}=w1200`;
+      } else if (/^https?:\/\//i.test(rawArt)) {
         ogImage = rawArt;
       } else if (origin && !rawArt.startsWith('data:')) {
         ogImage = `${origin}/${rawArt.replace(/^\/+/, '')}`;
