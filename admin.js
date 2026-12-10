@@ -99,11 +99,14 @@
     return projects[0];
   }
 
-  function buildPublicUrl(project) {
+  function buildPublicUrl(project, freshBust) {
     const id = typeof project === 'string' ? project : project.id;
     const base = location.href.replace(/admin\.html.*$/, '');
+    if (freshBust) {
+      const stamp = Date.now().toString(36).slice(-5);
+      return `${base}?p=${encodeURIComponent(id)}&v=${stamp}`;
+    }
     const imgKey = typeof project === 'object' ? (project.previewImageUrl || project.artworkUrl || '') : '';
-    // เติม &v=... ตามรหัสไฟล์รูปล่าสุด เพื่อไม่ให้ LINE ดึงภาพแคชเก่าเวลาเปลี่ยนรูปปก
     const match = String(imgKey).match(/\/d\/([a-zA-Z0-9_-]{6})/);
     const vParam = match ? `&v=${match[1]}` : '';
     return `${base}?p=${encodeURIComponent(id)}${vParam}`;
@@ -315,13 +318,17 @@
   });
 
   el.copyShareUrlBtn.addEventListener('click', () => {
-    const text = el.shareUrlInput.value;
+    const project = getActiveProject();
+    if (!project) return;
+    // สร้างรหัส &v=... ใหม่ทุกครั้งที่กดคัดลอก เพื่อให้ LINE โหลดยอดล่าสุดและรูปปกใหม่เสมอ
+    const text = buildPublicUrl(project, true);
+    el.shareUrlInput.value = text;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast('คัดลอกลิงก์สำหรับส่งใน LINE แล้ว'));
+      navigator.clipboard.writeText(text).then(() => showToast('คัดลอกลิงก์ใหม่สำหรับส่งใน LINE แล้ว'));
     } else {
       el.shareUrlInput.select();
       document.execCommand('copy');
-      showToast('คัดลอกลิงก์แล้ว');
+      showToast('คัดลอกลิงก์ใหม่แล้ว');
     }
   });
 
