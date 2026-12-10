@@ -20,6 +20,7 @@ const PROJECT_HEADERS = [
   'bankAccountNumber',
   'lineUrl',
   'createdAt',
+  'previewImageUrl',
 ];
 
 const SUPPORTER_HEADERS = ['id', 'projectId', 'name', 'amount', 'time', 'createdAt'];
@@ -47,7 +48,10 @@ function ensureSheets() {
       '',
       '',
       new Date().toISOString(),
+      '',
     ]);
+  } else if (pSheet.getLastColumn() < PROJECT_HEADERS.length) {
+    pSheet.getRange(1, PROJECT_HEADERS.length).setValue('previewImageUrl');
   }
 
   let sSheet = ss.getSheetByName(SUPPORTERS_SHEET);
@@ -98,6 +102,7 @@ function readAllProjects() {
       bankName: String(r[6] || ''),
       bankAccountNumber: String(r[7] || '').replace(/^'/, ''),
       lineUrl: String(r[8] || ''),
+      previewImageUrl: String(r[10] || ''),
       supporters: supportersByProject[id] || [],
     });
   }
@@ -143,6 +148,7 @@ function doPost(e) {
         asTextCell(p.bankAccountNumber),
         String(p.lineUrl || ''),
         new Date().toISOString(),
+        String(p.previewImageUrl || ''),
       ];
 
       let foundRowIndex = -1;

@@ -129,6 +129,10 @@
 
   async function uploadArtwork(file, projectId, pin) {
     const dataUrl = await compressImageFile(file);
+    return uploadImageDataUrl(dataUrl, `${projectId}-${Date.now()}.jpg`, projectId, pin);
+  }
+
+  async function uploadImageDataUrl(dataUrl, fileName, projectId, pin) {
     if (!isCloudMode()) {
       return dataUrl;
     }
@@ -138,7 +142,7 @@
       pin,
       projectId,
       mimeType: 'image/jpeg',
-      fileName: `${projectId}-${Date.now()}.jpg`,
+      fileName: fileName || `${projectId}-${Date.now()}.jpg`,
       base64,
     });
     return res.url;
@@ -215,6 +219,7 @@
     addSupporter,
     deleteSupporter,
     uploadArtwork,
+    uploadImageDataUrl,
     verifyPin,
     resetLocalDemo,
     formatThaiDateTime,

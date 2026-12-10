@@ -56,6 +56,7 @@ module.exports = async function handler(req, res) {
   let ogTitle = 'ร่วมสนับสนุนโครงการ';
   let ogDesc = 'คลิกดูยอดที่ยังขาด และสร้าง QR พร้อมเพย์เพื่อร่วมสนับสนุนได้ทันที';
   let ogImage = '';
+  let isSquarePreview = false;
 
   if (project) {
     const target = Math.max(1, Number(project.targetAmount) || 0);
@@ -68,10 +69,12 @@ module.exports = async function handler(req, res) {
         ? `ครบเป้าหมาย ${formatNum(target)} บาทแล้ว! ขอบคุณผู้ร่วมสนับสนุนทุกท่าน`
         : `เป้าหมาย ${formatNum(target)} บาท • ขาดอีก ${formatNum(remaining)} บาท คลิกเพื่อร่วมสนับสนุนผ่านพร้อมเพย์`;
 
-    const rawArt = String(project.artworkUrl || '').trim();
+    const rawPreview = String(project.previewImageUrl || '').trim();
+    const rawArt = rawPreview || String(project.artworkUrl || '').trim();
+    isSquarePreview = Boolean(rawPreview);
     if (rawArt) {
       if (/^https?:\/\/lh3\.googleusercontent\.com\/d\/[^=?]+$/i.test(rawArt)) {
-        ogImage = `${rawArt}=w1200`;
+        ogImage = `${rawArt}=w1080`;
       } else if (/^https?:\/\//i.test(rawArt)) {
         ogImage = rawArt;
       } else if (origin && !rawArt.startsWith('data:')) {
@@ -87,6 +90,8 @@ module.exports = async function handler(req, res) {
     `<meta property="og:type" content="website" />`,
     fullUrl ? `<meta property="og:url" content="${escapeAttr(fullUrl)}" />` : '',
     ogImage ? `<meta property="og:image" content="${escapeAttr(ogImage)}" />` : '',
+    ogImage && isSquarePreview ? `<meta property="og:image:width" content="1080" />` : '',
+    ogImage && isSquarePreview ? `<meta property="og:image:height" content="1080" />` : '',
     ogImage ? `<meta name="twitter:card" content="summary_large_image" />` : '',
   ]
     .filter(Boolean)

@@ -99,7 +99,7 @@
           <div class="section-title">ตั้งค่าโครงการ &amp; รูป Artwork</div>
 
           <div class="artwork-upload-box">
-            <label class="form-label" for="cfgArtworkFile">อัปโหลดรูป Artwork (แนวตั้ง 9:16 เหลือที่ว่างด้านล่าง)</label>
+            <label class="form-label" for="cfgArtworkFile">อัปโหลดรูป Artwork หน้าเว็บ (แนวตั้ง 9:16 เหลือที่ว่างด้านล่าง)</label>
             <input type="file" id="cfgArtworkFile" accept="image/*" style="width: 100%; font-size: 13px;" />
             <div class="artwork-preview-row">
               <img id="artworkThumb" class="artwork-thumb" alt="ตัวอย่าง Artwork" />
@@ -108,6 +108,42 @@
                 <button type="button" id="clearArtworkBtn" class="btn-danger-text" style="padding-left: 0; margin-top: 4px;">
                   ลบรูป Artwork
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- รูปปกสำหรับแชร์ลิงก์ LINE (1:1) -->
+          <div class="artwork-upload-box">
+            <label class="form-label" for="cfgPreviewFile">รูปปกตอนส่งลิงก์ใน LINE (สี่เหลี่ยม 1:1 — ไม่บังคับ)</label>
+            <input type="file" id="cfgPreviewFile" accept="image/*" style="width: 100%; font-size: 13px;" />
+            <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="cropFromArtworkBtn" class="btn btn-outline btn-sm">
+                ดึงจากรูป Artwork มาครอป 1:1
+              </button>
+              <button type="button" id="clearPreviewBtn" class="btn-danger-text">
+                ลบรูปปก 1:1
+              </button>
+            </div>
+
+            <div class="preview-cropper-wrap">
+              <div class="preview-canvas-box">
+                <canvas id="previewCanvas" width="300" height="300" style="display: none;"></canvas>
+                <img id="previewSavedImg" alt="ตัวอย่างรูปปก 1:1" style="display: none;" />
+              </div>
+              <div class="preview-controls">
+                <div id="previewStatusText" class="helper-text" style="margin-top: 0; margin-bottom: 8px;">
+                  ยังไม่ได้ตั้งรูปปก 1:1 (ใช้รูป Artwork หลักแทน)
+                </div>
+                <div id="previewSliders" style="display: none;">
+                  <div class="slider-row">
+                    <label><span>เลื่อนขึ้น-ลง</span><span id="previewYVal">0%</span></label>
+                    <input type="range" id="previewYSlider" min="0" max="100" value="0" />
+                  </div>
+                  <div class="slider-row">
+                    <label><span>ซูมเข้า-ออก</span><span id="previewZoomVal">100%</span></label>
+                    <input type="range" id="previewZoomSlider" min="100" max="200" value="100" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -4,6 +4,8 @@
   let activeProjectId = '';
   let pendingArtworkFile = null;
   let pendingArtworkCleared = false;
+  let previewSourceImg = null;
+  let pendingPreviewCleared = false;
   let adminPin = sessionStorage.getItem(PIN_SESSION_KEY) || '';
 
   const el = {
@@ -34,6 +36,17 @@
     artworkThumb: document.getElementById('artworkThumb'),
     artworkStatusText: document.getElementById('artworkStatusText'),
     clearArtworkBtn: document.getElementById('clearArtworkBtn'),
+    cfgPreviewFile: document.getElementById('cfgPreviewFile'),
+    cropFromArtworkBtn: document.getElementById('cropFromArtworkBtn'),
+    clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+    previewCanvas: document.getElementById('previewCanvas'),
+    previewSavedImg: document.getElementById('previewSavedImg'),
+    previewStatusText: document.getElementById('previewStatusText'),
+    previewSliders: document.getElementById('previewSliders'),
+    previewYSlider: document.getElementById('previewYSlider'),
+    previewYVal: document.getElementById('previewYVal'),
+    previewZoomSlider: document.getElementById('previewZoomSlider'),
+    previewZoomVal: document.getElementById('previewZoomVal'),
     cfgTitle: document.getElementById('cfgTitle'),
     cfgTarget: document.getElementById('cfgTarget'),
     cfgPromptPay: document.getElementById('cfgPromptPay'),
@@ -160,8 +173,99 @@
       el.artworkStatusText.textContent = 'ยังไม่มีรูป Artwork';
     }
 
+    // 1:1 LINE Preview Image UI
+    if (pendingPreviewCleared) {
+      el.previewCanvas.style.display = 'none';
+      el.previewSavedImg.style.display = 'none';
+      el.previewSliders.style.display = 'none';
+      el.previewStatusText.textContent = 'เตรียมลบรูปปก 1:1 (กด "บันทึกโครงการ" เพื่อยืนยัน)';
+    } else if (previewSourceImg) {
+      el.previewCanvas.style.display = 'block';
+      el.previewSavedImg.style.display = 'none';
+      el.previewSliders.style.display = 'block';
+      el.previewStatusText.textContent = 'ปรับตำแหน่ง/ซูม แล้วกด "บันทึกโครงการ" เพื่ออัปโหลดปก 1:1';
+      drawSquareCrop(el.previewCanvas, previewSourceImg);
+    } else if (project.previewImageUrl) {
+      el.previewCanvas.style.display = 'none';
+      el.previewSavedImg.src = project.previewImageUrl;
+      el.previewSavedImg.style.display = 'block';
+      el.previewSliders.style.display = 'none';
+      el.previewStatusText.textContent = 'ใช้รูปปก 1:1 ปัจจุบัน (แสดงตอนส่งลิงก์ใน LINE)';
+    } else {
+      el.previewCanvas.style.display = 'none';
+      el.previewSavedImg.style.display = 'none';
+      el.previewSliders.style.display = 'none';
+      el.previewStatusText.textContent = 'ยังไม่ได้ตั้งรูปปก 1:1 (จะใช้รูป Artwork หลักแทน)';
+    }
+
     el.deleteProjectBtn.disabled = projects.length <= 1;
     el.deleteProjectBtn.style.opacity = projects.length <= 1 ? '0.45' : '1';
+  }
+
+  function drawSquareCrop(canvas, img) {
+    const size = canvas.width;
+    const ctx = canvas.getContext('2d');
+    const zoom = Number(el.previewZoomSlider.value || 100) / 100;
+    const yPct = Number(el.previewYSlider.value || 0) / 100;
+
+    el.previewYVal.textContent = `${Math.round(yPct * 100)}%`;
+    el.previewZoomVal.textContent = `${Math.round(zoom * 100)}%`;
+
+    // Cover-fit into square, then apply zoom
+    const baseScale = Math.max(size / img.width, size / img.height);
+    const scale = baseScale * zoom;
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+
+    const dx = (size - drawW) / 2;
+    const dy = (size - drawH) * yPct;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+  }
+
+  function exportPreviewSquareDataUrl(img) {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = 1080;
+    offscreen.height = 1080;
+    drawSquareCrop(offscreen, img);
+    return offscreen.toDataURL('image/jpeg', 0.88);
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ'));
+        img.onload = () => resolve(img);
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadImageFromUrl(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = () => reject(new Error('ไม่สามารถดึงรูปเดิมมาครอปได้ กรุณาเลือกไฟล์รูปจากเครื่องแทน'));
+      img.onload = () => resolve(img);
+      img.src = url;
+    });
+  }
+
+  function resetPendingMedia() {
+    pendingArtworkFile = null;
+    pendingArtworkCleared = false;
+    previewSourceImg = null;
+    pendingPreviewCleared = false;
+    el.cfgArtworkFile.value = '';
+    el.cfgPreviewFile.value = '';
+    el.previewYSlider.value = '0';
+    el.previewZoomSlider.value = '100';
   }
 
   async function loadAll() {
@@ -192,9 +296,7 @@
 
   el.projectSelect.addEventListener('change', () => {
     activeProjectId = el.projectSelect.value;
-    pendingArtworkFile = null;
-    pendingArtworkCleared = false;
-    el.cfgArtworkFile.value = '';
+    resetPendingMedia();
     render();
   });
 
@@ -216,6 +318,7 @@
       title: `โครงการใหม่ #${projects.length + 1}`,
       targetAmount: 5000,
       artworkUrl: '',
+      previewImageUrl: '',
       promptPayId: current.promptPayId || '0812345678',
       accountName: current.accountName || 'นายสมชาย ตัวอย่าง',
       bankName: current.bankName || 'ธนาคารกสิกรไทย',
@@ -226,9 +329,7 @@
     try {
       projects = await window.DataStore.saveProject(newProj, adminPin);
       activeProjectId = newProj.id;
-      pendingArtworkFile = null;
-      pendingArtworkCleared = false;
-      el.cfgArtworkFile.value = '';
+      resetPendingMedia();
       render();
       showToast('สร้างโครงการใหม่แล้ว');
     } catch (err) {
@@ -249,6 +350,56 @@
     pendingArtworkCleared = true;
     el.cfgArtworkFile.value = '';
     render();
+  });
+
+  el.cfgPreviewFile.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      previewSourceImg = await loadImageFromFile(file);
+      pendingPreviewCleared = false;
+      el.previewYSlider.value = '50';
+      el.previewZoomSlider.value = '100';
+      render();
+    } catch (err) {
+      showToast(err.message || 'โหลดรูปไม่สำเร็จ');
+    }
+  });
+
+  el.cropFromArtworkBtn.addEventListener('click', async () => {
+    const project = getActiveProject();
+    try {
+      if (pendingArtworkFile) {
+        previewSourceImg = await loadImageFromFile(pendingArtworkFile);
+      } else if (project && project.artworkUrl) {
+        previewSourceImg = await loadImageFromUrl(project.artworkUrl);
+      } else {
+        showToast('ยังไม่มีรูป Artwork ให้ดึงมาครอปครับ');
+        return;
+      }
+      pendingPreviewCleared = false;
+      el.previewYSlider.value = '0';
+      el.previewZoomSlider.value = '100';
+      render();
+      showToast('ดึงรูป Artwork มาครอป 1:1 แล้ว ปรับเลื่อนขึ้น-ลงได้เลย');
+    } catch (err) {
+      showToast(err.message || 'ไม่สามารถดึงรูปมาครอปได้');
+    }
+  });
+
+  el.clearPreviewBtn.addEventListener('click', () => {
+    previewSourceImg = null;
+    pendingPreviewCleared = true;
+    el.cfgPreviewFile.value = '';
+    render();
+  });
+
+  el.previewYSlider.addEventListener('input', () => {
+    if (previewSourceImg) drawSquareCrop(el.previewCanvas, previewSourceImg);
+  });
+
+  el.previewZoomSlider.addEventListener('input', () => {
+    if (previewSourceImg) drawSquareCrop(el.previewCanvas, previewSourceImg);
   });
 
   el.addSupporterForm.addEventListener('submit', async (e) => {
@@ -319,11 +470,26 @@
         artworkUrl = await window.DataStore.uploadArtwork(pendingArtworkFile, project.id, adminPin);
       }
 
+      let previewImageUrl = project.previewImageUrl || '';
+      if (pendingPreviewCleared) {
+        previewImageUrl = '';
+      } else if (previewSourceImg) {
+        el.saveProjectBtn.textContent = 'กำลังอัปโหลดรูปปก 1:1...';
+        const squareDataUrl = exportPreviewSquareDataUrl(previewSourceImg);
+        previewImageUrl = await window.DataStore.uploadImageDataUrl(
+          squareDataUrl,
+          `preview-${project.id}-${Date.now()}.jpg`,
+          project.id,
+          adminPin
+        );
+      }
+
       const updated = {
         ...project,
         title: el.cfgTitle.value.trim() || project.title,
         targetAmount: Math.max(1, Number(el.cfgTarget.value) || 1000),
         artworkUrl,
+        previewImageUrl,
         promptPayId: el.cfgPromptPay.value.trim(),
         accountName: el.cfgAccountName.value.trim() || '-',
         bankName: el.cfgBankName.value.trim(),
@@ -332,9 +498,7 @@
       };
 
       projects = await window.DataStore.saveProject(updated, adminPin);
-      pendingArtworkFile = null;
-      pendingArtworkCleared = false;
-      el.cfgArtworkFile.value = '';
+      resetPendingMedia();
       render();
       showToast('บันทึกข้อมูลโครงการเรียบร้อย');
     } catch (err) {
