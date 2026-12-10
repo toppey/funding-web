@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const GAS_API_URL =
-  'https://script.google.com/macros/s/AKfycbx7U5aHKpMFD3oMUBFsWOCvit-3q5jCa2AtS4I8SsVBwsZSGMSdjBHbYII6gUNd7kkX/exec';
+  'https://script.google.com/macros/s/AKfycbyutEb7TTud5GUaPGcmpitTQ52Ndh-FaYJFBhkhUdUivr0mWJiRYsAk2ZotPhRIlVTY/exec';
 
 function escapeAttr(str) {
   return String(str || '')
