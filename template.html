@@ -57,6 +57,9 @@
             <span id="remainingLabel">ยอดที่ยังขาดอีก</span>
             <strong id="remainingAmount">- บาท</strong>
           </div>
+
+          <!-- แถบสถานะเฉพาะเครื่องผู้สนับสนุนระหว่างรอทีมงานยืนยันยอด -->
+          <div id="myPendingBanner" class="my-pending-banner" style="display: none;"></div>
         </div>
 
         <!-- ฟอร์มสนับสนุนแบบกระชับ (จะซ่อนอัตโนมัติเมื่อยอดครบเป้าหมาย) -->
@@ -121,7 +124,15 @@
         </button>
       </div>
 
-      <div class="qr-body">
+      <div id="qrStepContent" class="qr-body">
+        <div class="qr-stepper">
+          <span class="qr-step active">1. บันทึก QR โอนเงิน</span>
+          <span class="qr-step-sep">›</span>
+          <span class="qr-step">2. ส่งสลิปทาง LINE</span>
+          <span class="qr-step-sep">›</span>
+          <span class="qr-step">3. รอทีมงานยืนยัน</span>
+        </div>
+
         <div class="qr-amount-display"><span id="qrAmountText">0</span> บาท</div>
         <div class="qr-recipient">
           ชื่อบัญชี: <strong id="qrAccountName">-</strong><br />
@@ -148,6 +159,10 @@
               คัดลอกข้อความแจ้งโอน
             </button>
           </div>
+
+          <button type="button" id="markDoneBtn" class="btn-done-subtle">
+            โอนเงินและส่งสลิปเรียบร้อยแล้ว ›
+          </button>
         </div>
 
         <div class="bank-fallback">
@@ -158,6 +173,24 @@
           <button type="button" id="copyAccountBtn" class="btn btn-outline btn-sm">
             คัดลอกเลข
           </button>
+        </div>
+      </div>
+
+      <!-- หน้าจอปิดจบขั้นตอนหลังส่งสลิป / โอนเรียบร้อย -->
+      <div id="qrDoneContent" class="qr-body qr-done-body" style="display: none;">
+        <div class="qr-done-icon">✓</div>
+        <div id="qrDoneHeading" class="qr-done-heading">ขออนุโมทนาบุญครับ</div>
+        <div id="qrDoneSummary" class="qr-done-summary"></div>
+        <p class="qr-done-desc">
+          ทางทีมงานกำลังตรวจสอบสลิปและยืนยันยอดบนหน้าเว็บให้ในอีกสักครู่ครับ
+        </p>
+        <div class="qr-actions" style="margin-top: 16px;">
+          <button type="button" id="backToProjectBtn" class="btn btn-primary">
+            กลับไปหน้าโครงการ
+          </button>
+          <a id="lineRetryLink" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="width: 100%;">
+            เปิด LINE ส่งสลิปอีกครั้ง
+          </a>
         </div>
       </div>
     </div>

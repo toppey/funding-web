@@ -1,8 +1,10 @@
 (function () {
+  const MY_PENDING_KEY = 'funding_my_pending_v1';
   let projects = [];
   let activeProject = null;
   let currentQrDataUrl = '';
   let currentLineMessage = '';
+  let currentSubmission = null;
   let lastPendingSignature = '';
   let lastPendingAt = 0;
 
@@ -18,6 +20,7 @@
     remainingBanner: document.getElementById('remainingBanner'),
     remainingLabel: document.getElementById('remainingLabel'),
     remainingAmount: document.getElementById('remainingAmount'),
+    myPendingBanner: document.getElementById('myPendingBanner'),
 
     supportCard: document.getElementById('supportCard'),
     supportForm: document.getElementById('supportForm'),
@@ -28,6 +31,13 @@
 
     qrModalBackdrop: document.getElementById('qrModalBackdrop'),
     closeQrBtn: document.getElementById('closeQrBtn'),
+    qrStepContent: document.getElementById('qrStepContent'),
+    qrDoneContent: document.getElementById('qrDoneContent'),
+    qrDoneHeading: document.getElementById('qrDoneHeading'),
+    qrDoneSummary: document.getElementById('qrDoneSummary'),
+    markDoneBtn: document.getElementById('markDoneBtn'),
+    backToProjectBtn: document.getElementById('backToProjectBtn'),
+    lineRetryLink: document.getElementById('lineRetryLink'),
     qrAmountText: document.getElementById('qrAmountText'),
     qrAccountName: document.getElementById('qrAccountName'),
     qrPromptPayDisplay: document.getElementById('qrPromptPayDisplay'),
@@ -72,6 +82,61 @@
     if (fromQuery) return fromQuery;
     const fromHash = (location.hash || '').replace(/^#p=/, '').trim();
     return fromHash;
+  }
+
+  function getMyPendingMap() {
+    try {
+      const raw = localStorage.getItem(MY_PENDING_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function saveMyPending(projectId, item) {
+    try {
+      const map = getMyPendingMap();
+      map[projectId] = item;
+      localStorage.setItem(MY_PENDING_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function clearMyPending(projectId) {
+    try {
+      const map = getMyPendingMap();
+      if (map[projectId]) {
+        delete map[projectId];
+        localStorage.setItem(MY_PENDING_KEY, JSON.stringify(map));
+      }
+    } catch (_) {}
+  }
+
+  function renderMyPendingBanner(project) {
+    if (!el.myPendingBanner || !project) return;
+    const map = getMyPendingMap();
+    const mine = map[project.id];
+    if (!mine) {
+      el.myPendingBanner.style.display = 'none';
+      return;
+    }
+
+    const supporters = project.supporters || [];
+    const pendingList = project.pendingSupporters || [];
+    const isConfirmed = supporters.some((s) => String(s.id) === String(mine.id));
+    const isExpired = Date.now() - Number(mine.createdAt || 0) > 24 * 60 * 60 * 1000;
+    const inServerPending = pendingList.some((s) => String(s.id) === String(mine.id));
+    const justSubmitted = Date.now() - Number(mine.createdAt || 0) < 120000;
+
+    if (isConfirmed || isExpired || (Array.isArray(project.pendingSupporters) && !inServerPending && !justSubmitted)) {
+      clearMyPending(project.id);
+      el.myPendingBanner.style.display = 'none';
+      return;
+    }
+
+    el.myPendingBanner.innerHTML = `⏳ รายการของคุณ (<strong>${escapeHtml(mine.name)}</strong> • <strong>${formatNumber(mine.amount)} บาท</strong>) อยู่ระหว่างรอทีมงานตรวจสอบสลิปและยืนยันยอด`;
+    el.myPendingBanner.style.display = 'block';
   }
 
   function pickActiveProject(list) {
@@ -133,6 +198,8 @@
       el.belowSection.appendChild(el.supportersCard);
       el.belowSection.style.display = '';
     }
+
+    renderMyPendingBanner(project);
 
     el.supporterCount.textContent = String(supporters.length);
     if (supporters.length === 0) {
@@ -281,19 +348,40 @@
 
       const namePart = supporterName ? ` จาก ${supporterName}` : '';
       currentLineMessage = `แจ้งร่วมสนับสนุน "${project.title}" จำนวน ${formatNumber(amount)} บาท${namePart} (แนบสลิปด้านล่างครับ)`;
-      el.lineNotifyLink.href = buildLineUrl(project.lineUrl, currentLineMessage);
+      const lineHref = buildLineUrl(project.lineUrl, currentLineMessage);
+      el.lineNotifyLink.href = lineHref;
+      if (el.lineRetryLink) el.lineRetryLink.href = lineHref;
 
+      // รีเซ็ตกลับไปแสดงหน้า QR ทุกครั้งที่กดสร้างใหม่
+      if (el.qrStepContent) el.qrStepContent.style.display = '';
+      if (el.qrDoneContent) el.qrDoneContent.style.display = 'none';
       el.qrModalBackdrop.classList.add('show');
 
       // ส่งข้อมูลชื่อและยอดเข้ารายการรอยืนยันฝั่ง Admin เบื้องหลัง (ไม่หน่วงการแสดง QR)
       const pendingName = supporterName || 'ผู้ไม่ประสงค์ออกนาม';
       const sig = `${project.id}|${pendingName}|${amount}`;
       const now = Date.now();
+      const pendingId = 'pend-' + now;
+      currentSubmission = {
+        id: pendingId,
+        projectId: project.id,
+        name: pendingName,
+        rawName: supporterName,
+        amount,
+        createdAt: now,
+      };
       if (sig !== lastPendingSignature || now - lastPendingAt > 60000) {
         lastPendingSignature = sig;
         lastPendingAt = now;
+        saveMyPending(project.id, {
+          id: pendingId,
+          name: pendingName,
+          amount,
+          createdAt: now,
+        });
+        renderMyPendingBanner(project);
         window.DataStore.submitPendingSupporter(project.id, {
-          id: 'pend-' + now,
+          id: pendingId,
           name: pendingName,
           amount,
           time: window.DataStore.formatThaiDateTime(new Date(now)),
@@ -304,8 +392,41 @@
     }
   });
 
+  function showQrDoneView() {
+    if (!el.qrStepContent || !el.qrDoneContent) return;
+    if (currentSubmission) {
+      el.qrDoneHeading.textContent = currentSubmission.rawName
+        ? `ขออนุโมทนาบุญครับ ${currentSubmission.rawName}`
+        : 'ขออนุโมทนาบุญครับ';
+      el.qrDoneSummary.textContent = `ยอดร่วมสนับสนุน ${formatNumber(currentSubmission.amount)} บาท`;
+    }
+    el.qrStepContent.style.display = 'none';
+    el.qrDoneContent.style.display = 'block';
+  }
+
   function closeQrModal() {
     el.qrModalBackdrop.classList.remove('show');
+  }
+
+  if (el.lineNotifyLink) {
+    el.lineNotifyLink.addEventListener('click', () => {
+      showQrDoneView();
+    });
+  }
+
+  if (el.markDoneBtn) {
+    el.markDoneBtn.addEventListener('click', () => {
+      showQrDoneView();
+    });
+  }
+
+  if (el.backToProjectBtn) {
+    el.backToProjectBtn.addEventListener('click', () => {
+      closeQrModal();
+      el.amountInput.value = '';
+      el.supporterNameInput.value = '';
+      if (activeProject) renderMyPendingBanner(activeProject);
+    });
   }
 
   el.closeQrBtn.addEventListener('click', closeQrModal);
