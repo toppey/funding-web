@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const GAS_API_URL =
-  'https://script.google.com/macros/s/AKfycbyutEb7TTud5GUaPGcmpitTQ52Ndh-FaYJFBhkhUdUivr0mWJiRYsAk2ZotPhRIlVTY/exec';
+  'https://script.google.com/macros/s/AKfycbwqJJuVFAKnXHwTXFjEmBN0NsiucWFpiULWFiFOiBdFowkiFumEyBQm2fQLzWkBUB36/exec';
 
 let cachedProjects = [];
 let cachedAt = 0;

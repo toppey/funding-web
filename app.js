@@ -3,6 +3,8 @@
   let activeProject = null;
   let currentQrDataUrl = '';
   let currentLineMessage = '';
+  let lastPendingSignature = '';
+  let lastPendingAt = 0;
 
   const el = {
     appMain: document.getElementById('appMain'),
@@ -282,6 +284,21 @@
       el.lineNotifyLink.href = buildLineUrl(project.lineUrl, currentLineMessage);
 
       el.qrModalBackdrop.classList.add('show');
+
+      // ส่งข้อมูลชื่อและยอดเข้ารายการรอยืนยันฝั่ง Admin เบื้องหลัง (ไม่หน่วงการแสดง QR)
+      const pendingName = supporterName || 'ผู้ไม่ประสงค์ออกนาม';
+      const sig = `${project.id}|${pendingName}|${amount}`;
+      const now = Date.now();
+      if (sig !== lastPendingSignature || now - lastPendingAt > 60000) {
+        lastPendingSignature = sig;
+        lastPendingAt = now;
+        window.DataStore.submitPendingSupporter(project.id, {
+          id: 'pend-' + now,
+          name: pendingName,
+          amount,
+          time: window.DataStore.formatThaiDateTime(new Date(now)),
+        }).catch(() => {});
+      }
     } catch (err) {
       showToast(err.message || 'เกิดข้อผิดพลาดในการสร้าง QR Code');
     }

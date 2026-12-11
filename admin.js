@@ -31,6 +31,10 @@
     adminSupporterName: document.getElementById('adminSupporterName'),
     adminSupporterAmount: document.getElementById('adminSupporterAmount'),
     addSupporterSubmitBtn: document.getElementById('addSupporterSubmitBtn'),
+    pendingSection: document.getElementById('pendingSection'),
+    pendingCountBadge: document.getElementById('pendingCountBadge'),
+    pendingList: document.getElementById('pendingList'),
+    refreshPendingBtn: document.getElementById('refreshPendingBtn'),
     supporterCount: document.getElementById('supporterCount'),
     supporterList: document.getElementById('supporterList'),
 
@@ -140,6 +144,34 @@
           `<option value="${escapeHtml(p.id)}" ${p.id === project.id ? 'selected' : ''}>${escapeHtml(p.title)} (${formatNumber(p.targetAmount)} ฿)</option>`
       )
       .join('');
+
+    const pending = project.pendingSupporters || [];
+    el.pendingCountBadge.textContent = String(pending.length);
+    el.pendingSection.classList.toggle('has-items', pending.length > 0);
+    if (pending.length === 0) {
+      el.pendingList.innerHTML =
+        '<li class="empty-state" style="padding: 8px 0 2px;">ยังไม่มีรายการรอยืนยัน</li>';
+    } else {
+      el.pendingList.innerHTML = pending
+        .slice()
+        .reverse()
+        .map(
+          (s) => `
+          <li class="supporter-item pending-item">
+            <div style="min-width: 0; flex: 1;">
+              <div class="supporter-name">${escapeHtml(s.name)}</div>
+              <div class="supporter-time">${escapeHtml(window.DataStore.formatThaiDateTime(s.time))}</div>
+            </div>
+            <div class="pending-actions">
+              <span class="pending-amount">+${formatNumber(s.amount)} ฿</span>
+              <button type="button" class="btn-confirm-text" data-confirm-id="${escapeHtml(s.id)}">✓ ยืนยัน</button>
+              <button type="button" class="btn-danger-text" data-delete-pending-id="${escapeHtml(s.id)}">ลบ</button>
+            </div>
+          </li>
+        `
+        )
+        .join('');
+    }
 
     el.supporterCount.textContent = String(supporters.length);
     if (supporters.length === 0) {
@@ -450,6 +482,78 @@
       el.addSupporterSubmitBtn.disabled = false;
       el.addSupporterSubmitBtn.textContent = 'บันทึกยอดเข้าโครงการนี้';
     }
+  });
+
+  el.refreshPendingBtn.addEventListener('click', async () => {
+    el.refreshPendingBtn.disabled = true;
+    el.refreshPendingBtn.textContent = 'กำลังโหลด...';
+    try {
+      await loadAll();
+      showToast('อัปเดตรายการล่าสุดแล้ว');
+    } catch (err) {
+      showToast(err.message || 'โหลดข้อมูลไม่สำเร็จ');
+    } finally {
+      el.refreshPendingBtn.disabled = false;
+      el.refreshPendingBtn.textContent = '↻ รีเฟรช';
+    }
+  });
+
+  el.pendingList.addEventListener('click', async (e) => {
+    const confirmBtn = e.target.closest('[data-confirm-id]');
+    if (confirmBtn) {
+      const project = getActiveProject();
+      if (!project) return;
+      const supporterId = confirmBtn.dataset.confirmId;
+      const pendingItem = (project.pendingSupporters || []).find((s) => String(s.id) === String(supporterId));
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'กำลังยืนยัน...';
+      try {
+        projects = await window.DataStore.confirmPendingSupporter(project.id, supporterId, adminPin);
+        render();
+        showToast(
+          pendingItem
+            ? `ยืนยันยอด ${formatNumber(pendingItem.amount)} บาท (${pendingItem.name}) แล้ว`
+            : 'ยืนยันยอดเรียบร้อย'
+        );
+        if (pendingItem) {
+          openThankYouCard(pendingItem, getActiveProject());
+        }
+      } catch (err) {
+        showToast(err.message || 'ยืนยันยอดไม่สำเร็จ');
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = '✓ ยืนยัน';
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-delete-pending-id]');
+    if (!delBtn) return;
+    const project = getActiveProject();
+    if (!project) return;
+    const supporterId = delBtn.dataset.deletePendingId;
+    delBtn.disabled = true;
+    try {
+      projects = await window.DataStore.deleteSupporter(project.id, supporterId, adminPin);
+      render();
+      showToast('ลบรายการรอยืนยันแล้ว');
+    } catch (err) {
+      showToast(err.message || 'ลบไม่สำเร็จ');
+      delBtn.disabled = false;
+    }
+  });
+
+  // อัปเดตยอดรอยืนยันอัตโนมัติเมื่อสลับจากแอป LINE กลับมาที่หน้า Admin
+  let lastAutoRefreshAt = 0;
+  function silentRefreshOnReturn() {
+    if (el.adminContent.style.display === 'none') return;
+    const now = Date.now();
+    if (now - lastAutoRefreshAt < 5000) return;
+    lastAutoRefreshAt = now;
+    loadAll().catch(() => {});
+  }
+  window.addEventListener('focus', silentRefreshOnReturn);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') silentRefreshOnReturn();
   });
 
   el.supporterList.addEventListener('click', async (e) => {

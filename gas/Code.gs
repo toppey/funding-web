@@ -23,7 +23,7 @@ const PROJECT_HEADERS = [
   'previewImageUrl',
 ];
 
-const SUPPORTER_HEADERS = ['id', 'projectId', 'name', 'amount', 'time', 'createdAt'];
+const SUPPORTER_HEADERS = ['id', 'projectId', 'name', 'amount', 'time', 'createdAt', 'status'];
 
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -58,6 +58,8 @@ function ensureSheets() {
   if (!sSheet) {
     sSheet = ss.insertSheet(SUPPORTERS_SHEET);
     sSheet.appendRow(SUPPORTER_HEADERS);
+  } else if (sSheet.getLastColumn() < SUPPORTER_HEADERS.length) {
+    sSheet.getRange(1, SUPPORTER_HEADERS.length).setValue('status');
   }
 
   return { pSheet, sSheet };
@@ -73,17 +75,25 @@ function readAllProjects() {
 
   const sRows = sSheet.getDataRange().getValues();
   const supportersByProject = {};
+  const pendingByProject = {};
   for (let i = 1; i < sRows.length; i++) {
     const r = sRows[i];
     if (!r[0]) continue;
     const projectId = String(r[1]);
-    if (!supportersByProject[projectId]) supportersByProject[projectId] = [];
-    supportersByProject[projectId].push({
+    const status = String(r[6] || '').trim().toLowerCase();
+    const item = {
       id: String(r[0]),
       name: String(r[2] || ''),
       amount: Number(r[3]) || 0,
       time: String(r[4] || ''),
-    });
+    };
+    if (status === 'pending') {
+      if (!pendingByProject[projectId]) pendingByProject[projectId] = [];
+      pendingByProject[projectId].push(item);
+    } else {
+      if (!supportersByProject[projectId]) supportersByProject[projectId] = [];
+      supportersByProject[projectId].push(item);
+    }
   }
 
   const pRows = pSheet.getDataRange().getValues();
@@ -104,6 +114,7 @@ function readAllProjects() {
       lineUrl: String(r[8] || ''),
       previewImageUrl: String(r[10] || ''),
       supporters: supportersByProject[id] || [],
+      pendingSupporters: pendingByProject[id] || [],
     });
   }
 
@@ -123,6 +134,55 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || '{}');
     const action = body.action;
+
+    // Public action: ผู้สนับสนุนกรอกชื่อและจำนวนเงินเพื่อสร้าง QR -> ส่งเข้ารายการรอยืนยัน (ไม่ต้องใช้ PIN)
+    if (action === 'submitPendingSupporter') {
+      const { pSheet, sSheet } = ensureSheets();
+      const projectId = String(body.projectId || '').trim();
+      const s = body.supporter || {};
+      const amount = Number(s.amount);
+      if (!projectId || !Number.isFinite(amount) || amount <= 0) {
+        return jsonResponse({ ok: false, error: 'ข้อมูลไม่ครบถ้วน' });
+      }
+      // ตรวจสอบว่ามีโครงการนี้อยู่จริง
+      const pRows = pSheet.getDataRange().getValues();
+      let projectExists = false;
+      for (let i = 1; i < pRows.length; i++) {
+        if (String(pRows[i][0]) === projectId) {
+          projectExists = true;
+          break;
+        }
+      }
+      if (!projectExists) {
+        return jsonResponse({ ok: false, error: 'ไม่พบโครงการ' });
+      }
+
+      const cleanName = String(s.name || '').trim().slice(0, 120) || 'ผู้ไม่ประสงค์ออกนาม';
+      const nowMs = Date.now();
+      // ป้องกันการกดซ้ำชื่อและยอดเดิมภายใน 60 วินาที
+      const sRows = sSheet.getDataRange().getValues();
+      for (let i = sRows.length - 1; i >= 1; i--) {
+        const r = sRows[i];
+        const rStatus = String(r[6] || '').trim().toLowerCase();
+        if (rStatus === 'pending' && String(r[1]) === projectId && String(r[2]) === cleanName && Number(r[3]) === amount) {
+          const createdMs = new Date(r[5]).getTime();
+          if (!isNaN(createdMs) && nowMs - createdMs < 60000) {
+            return jsonResponse({ ok: true, duplicate: true });
+          }
+        }
+      }
+
+      sSheet.appendRow([
+        String(s.id || 'pend-' + nowMs),
+        projectId,
+        cleanName,
+        amount,
+        String(s.time || ''),
+        new Date(nowMs).toISOString(),
+        'pending',
+      ]);
+      return jsonResponse({ ok: true });
+    }
 
     if (String(body.pin || '') !== String(ADMIN_PIN)) {
       return jsonResponse({ ok: false, error: 'รหัส PIN ไม่ถูกต้อง' });
@@ -193,7 +253,27 @@ function doPost(e) {
         Number(s.amount) || 0,
         String(s.time || ''),
         new Date().toISOString(),
+        'confirmed',
       ]);
+      return jsonResponse({ ok: true, projects: readAllProjects() });
+    }
+
+    if (action === 'confirmPendingSupporter') {
+      const targetId = String(body.supporterId || '');
+      const sRows = sSheet.getDataRange().getValues();
+      for (let i = 1; i < sRows.length; i++) {
+        if (String(sRows[i][0]) === targetId) {
+          const rowNum = i + 1;
+          if (body.name !== undefined && String(body.name).trim()) {
+            sSheet.getRange(rowNum, 3).setValue(String(body.name).trim());
+          }
+          if (body.amount !== undefined && Number(body.amount) > 0) {
+            sSheet.getRange(rowNum, 4).setValue(Number(body.amount));
+          }
+          sSheet.getRange(rowNum, 7).setValue('confirmed');
+          break;
+        }
+      }
       return jsonResponse({ ok: true, projects: readAllProjects() });
     }
 

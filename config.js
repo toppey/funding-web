@@ -5,5 +5,5 @@
  * - ถ้าใส่ URL ของ Web App จาก Apps Script : ระบบจะดึงและบันทึกข้อมูลลง Google Sheets + เก็บรูปใน Google Drive จริง
  */
 window.APP_CONFIG = {
-  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbyutEb7TTud5GUaPGcmpitTQ52Ndh-FaYJFBhkhUdUivr0mWJiRYsAk2ZotPhRIlVTY/exec',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbwqJJuVFAKnXHwTXFjEmBN0NsiucWFpiULWFiFOiBdFowkiFumEyBQm2fQLzWkBUB36/exec',
 };

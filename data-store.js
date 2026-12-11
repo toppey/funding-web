@@ -113,12 +113,67 @@
     return res.projects;
   }
 
+  async function submitPendingSupporter(projectId, supporter) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects();
+      const target = list.find((p) => p.id === projectId);
+      if (target) {
+        target.pendingSupporters = target.pendingSupporters || [];
+        const now = Date.now();
+        const isDup = target.pendingSupporters.some(
+          (s) =>
+            String(s.name) === String(supporter.name) &&
+            Number(s.amount) === Number(supporter.amount) &&
+            now - Number(s._ts || 0) < 60000
+        );
+        if (!isDup) {
+          target.pendingSupporters.push({ ...supporter, status: 'pending', _ts: now });
+          saveLocalProjects(list);
+        }
+      }
+      return { ok: true };
+    }
+    return gasPost({ action: 'submitPendingSupporter', projectId, supporter });
+  }
+
+  async function confirmPendingSupporter(projectId, supporterId, pin, overrides) {
+    if (!isCloudMode()) {
+      const list = loadLocalProjects();
+      const target = list.find((p) => p.id === projectId);
+      if (target && Array.isArray(target.pendingSupporters)) {
+        const idx = target.pendingSupporters.findIndex((s) => String(s.id) === String(supporterId));
+        if (idx >= 0) {
+          const item = target.pendingSupporters.splice(idx, 1)[0];
+          target.supporters = target.supporters || [];
+          target.supporters.push({
+            id: item.id,
+            name: (overrides && overrides.name) || item.name,
+            amount: (overrides && overrides.amount) || item.amount,
+            time: item.time,
+          });
+          saveLocalProjects(list);
+        }
+      }
+      return list;
+    }
+    const payload = { action: 'confirmPendingSupporter', pin, projectId, supporterId };
+    if (overrides && overrides.name) payload.name = overrides.name;
+    if (overrides && overrides.amount) payload.amount = overrides.amount;
+    const res = await gasPost(payload);
+    return res.projects;
+  }
+
   async function deleteSupporter(projectId, supporterId, pin) {
     if (!isCloudMode()) {
       const list = loadLocalProjects();
       const target = list.find((p) => p.id === projectId);
-      if (target && Array.isArray(target.supporters)) {
-        target.supporters = target.supporters.filter((s) => String(s.id) !== String(supporterId));
+      if (target) {
+        if (Array.isArray(target.supporters)) {
+          target.supporters = target.supporters.filter((s) => String(s.id) !== String(supporterId));
+        }
+        if (Array.isArray(target.pendingSupporters)) {
+          target.pendingSupporters = target.pendingSupporters.filter((s) => String(s.id) !== String(supporterId));
+        }
         saveLocalProjects(list);
       }
       return list;
@@ -217,6 +272,8 @@
     saveProject,
     deleteProject,
     addSupporter,
+    submitPendingSupporter,
+    confirmPendingSupporter,
     deleteSupporter,
     uploadArtwork,
     uploadImageDataUrl,
