@@ -95,12 +95,20 @@
     }, 2600);
   }
 
+  function getProjectStats(p) {
+    const target = Math.max(1, Number(p && p.targetAmount) || 0);
+    const raised = ((p && p.supporters) || []).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    return { target, raised, isCompleted: raised >= target };
+  }
+
   function getActiveProject() {
     if (!projects.length) return null;
     const found = projects.find((p) => p.id === activeProjectId);
     if (found) return found;
-    activeProjectId = projects[0].id;
-    return projects[0];
+    const openProjects = projects.filter((p) => !getProjectStats(p).isCompleted);
+    const fallback = openProjects.length > 0 ? openProjects[openProjects.length - 1] : projects[projects.length - 1];
+    activeProjectId = fallback.id;
+    return fallback;
   }
 
   function buildPublicUrl(project, freshBust) {
@@ -138,12 +146,37 @@
     el.shareUrlInput.value = publicUrl;
     el.openPublicBtn.href = `${publicUrl}&from=admin`;
 
-    el.projectSelect.innerHTML = projects
-      .map(
-        (p) =>
-          `<option value="${escapeHtml(p.id)}" ${p.id === project.id ? 'selected' : ''}>${escapeHtml(p.title)} (${formatNumber(p.targetAmount)} ฿)</option>`
-      )
-      .join('');
+    const openProjects = [];
+    const completedProjects = [];
+    projects.forEach((p) => {
+      const st = getProjectStats(p);
+      if (st.isCompleted) {
+        completedProjects.push({ p, st });
+      } else {
+        openProjects.push({ p, st });
+      }
+    });
+
+    const optGroups = [];
+    if (openProjects.length > 0) {
+      const opts = openProjects
+        .map(
+          ({ p, st }) =>
+            `<option value="${escapeHtml(p.id)}" ${p.id === project.id ? 'selected' : ''}>${escapeHtml(p.title)} (${formatNumber(st.raised)} / ${formatNumber(st.target)} ฿)</option>`
+        )
+        .join('');
+      optGroups.push(`<optgroup label="กำลังเปิดรับสนับสนุน (${openProjects.length})">${opts}</optgroup>`);
+    }
+    if (completedProjects.length > 0) {
+      const opts = completedProjects
+        .map(
+          ({ p, st }) =>
+            `<option value="${escapeHtml(p.id)}" ${p.id === project.id ? 'selected' : ''}>✓ ${escapeHtml(p.title)} (ครบ ${formatNumber(st.target)} ฿)</option>`
+        )
+        .join('');
+      optGroups.push(`<optgroup label="ครบเป้าหมายแล้ว — ดูย้อนหลัง (${completedProjects.length})">${opts}</optgroup>`);
+    }
+    el.projectSelect.innerHTML = optGroups.join('');
 
     const pending = project.pendingSupporters || [];
     el.pendingCountBadge.textContent = String(pending.length);
@@ -320,7 +353,9 @@
   async function loadAll() {
     projects = await window.DataStore.fetchProjects();
     if (!activeProjectId && projects.length > 0) {
-      activeProjectId = projects[0].id;
+      const openProjects = projects.filter((p) => !getProjectStats(p).isCompleted);
+      const initial = openProjects.length > 0 ? openProjects[openProjects.length - 1] : projects[projects.length - 1];
+      activeProjectId = initial.id;
     }
     render();
   }
