@@ -656,6 +656,83 @@
     return lines;
   }
 
+  function wrapThaiSupporterName(ctx, text, maxWidth) {
+    const raw = String(text || '').trim();
+    if (!raw) return [];
+
+    // คำนำหน้า/คำเชื่อมที่ไม่ควรปล่อยให้ค้างอยู่ท้ายบรรทัดคนเดียว
+    const stickyPrefixes = new Set([
+      'คุณ',
+      'คุณพ่อ',
+      'คุณแม่',
+      'พญ.',
+      'นพ.',
+      'ดร.',
+      'ผศ.',
+      'รศ.',
+      'ศ.',
+      'พระ',
+      'พระครู',
+      'แม่ชี',
+      'ครอบครัว',
+      'และ',
+      'พร้อม',
+      'อุทิศให้',
+      'นาย',
+      'นาง',
+      'น.ส.',
+      'นางสาว',
+      'ด.ช.',
+      'ด.ญ.',
+    ]);
+
+    const paragraphs = raw.split(/\r?\n/);
+    const allLines = [];
+
+    for (const para of paragraphs) {
+      const trimmed = para.trim();
+      if (!trimmed) continue;
+
+      const rawWords = trimmed.split(/\s+/).filter(Boolean);
+      const chunks = [];
+      for (let i = 0; i < rawWords.length; i++) {
+        const w = rawWords[i];
+        if (stickyPrefixes.has(w) && i + 1 < rawWords.length) {
+          chunks.push(`${w} ${rawWords[i + 1]}`);
+          i++;
+        } else {
+          chunks.push(w);
+        }
+      }
+
+      let current = '';
+      for (const chunk of chunks) {
+        const candidate = current ? `${current} ${chunk}` : chunk;
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          current = candidate;
+        } else {
+          if (current) {
+            allLines.push(current);
+            current = '';
+          }
+          // ถ้าคำเดี่ยวไม่มีเว้นวรรคยาวเกินกรอบ ให้ใช้ตัวตัดคำภาษาไทยช่วยตัดอย่างถูกต้อง
+          if (ctx.measureText(chunk).width > maxWidth) {
+            const subLines = wrapThaiText(ctx, chunk, maxWidth);
+            for (let j = 0; j < subLines.length - 1; j++) {
+              allLines.push(subLines[j]);
+            }
+            current = subLines[subLines.length - 1] || '';
+          } else {
+            current = chunk;
+          }
+        }
+      }
+      if (current) allLines.push(current);
+    }
+
+    return allLines;
+  }
+
   async function renderThankYouCardDataUrl(supporter, project) {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
@@ -674,39 +751,61 @@
 
     const textColor = '#1c2b47';
     const centerX = W / 2;
-    const maxTextWidth = W * 0.76;
+    const maxTextWidth = W * 0.74; // เว้นระยะขอบซ้าย-ขวาให้อยู่ในกล่องโปร่งแสงพอดี
     const boxCenterY = H * 0.665; // กึ่งกลางกล่องโปร่งแสงในภาพพื้นหลัง
+    const maxBoxHeight = H * 0.305; // ความสูงปลอดภัยภายในกล่องโปร่งแสง
 
-    // ปรับขนาดฟอนต์ชื่อผู้สนับสนุนอัตโนมัติถ้ายาวมาก
-    let nameFontSize = 68;
     const supporterName = String(supporter.name || '').trim();
-    ctx.font = `700 ${nameFontSize}px "Prompt", sans-serif`;
-    while (nameFontSize > 42 && ctx.measureText(supporterName).width > maxTextWidth) {
-      nameFontSize -= 4;
-      ctx.font = `700 ${nameFontSize}px "Prompt", sans-serif`;
-    }
-
-    const subFontSize = 52;
-    const titleFontSize = 54;
-    const amountFontSize = 54;
-
-    ctx.font = `600 ${titleFontSize}px "Prompt", sans-serif`;
-    const titleLines = wrapThaiText(ctx, project.title || '', maxTextWidth).slice(0, 3);
     const amountText = `เป็นจำนวนเงิน  ${formatNumber(supporter.amount)} บาท`;
 
-    // คำนวณรายการบรรทัดทั้งหมดเพื่อจัดกึ่งกลางแนวตั้งพอดีกล่อง
-    const items = [
-      { text: supporterName, font: `700 ${nameFontSize}px "Prompt", sans-serif`, lineH: nameFontSize * 1.38 },
-      { text: 'ร่วมสนับสนุน', font: `600 ${subFontSize}px "Prompt", sans-serif`, lineH: subFontSize * 1.48 },
-      ...titleLines.map((line) => ({
-        text: line,
-        font: `600 ${titleFontSize}px "Prompt", sans-serif`,
-        lineH: titleFontSize * 1.35,
-      })),
-      { text: amountText, font: `700 ${amountFontSize}px "Prompt", sans-serif`, lineH: amountFontSize * 1.55, extraTop: 10 },
-    ];
+    // ปรับขนาดฟอนต์ให้ใหญ่ชัดเจน และย่อลงเท่าที่จำเป็นเฉพาะกรณีหลายบรรทัดเกินความสูงกล่อง
+    let scale = 1.0;
+    let items = [];
+    let totalH = 0;
 
-    const totalH = items.reduce((sum, it) => sum + it.lineH + (it.extraTop || 0), 0);
+    while (scale >= 0.68) {
+      const nameFontSize = Math.round(64 * scale);
+      const subFontSize = Math.round(48 * scale);
+      const titleFontSize = Math.round(50 * scale);
+      const amountFontSize = Math.round(54 * scale);
+
+      ctx.font = `700 ${nameFontSize}px "Prompt", sans-serif`;
+      const nameLines = wrapThaiSupporterName(ctx, supporterName, maxTextWidth);
+
+      ctx.font = `600 ${titleFontSize}px "Prompt", sans-serif`;
+      const titleLines = wrapThaiText(ctx, project.title || '', maxTextWidth).slice(0, 3);
+
+      items = [
+        ...nameLines.map((line, idx) => ({
+          text: line,
+          font: `700 ${nameFontSize}px "Prompt", sans-serif`,
+          lineH: nameFontSize * (nameLines.length > 1 ? 1.28 : 1.38),
+          extraTop: idx === 0 ? 0 : 0,
+        })),
+        {
+          text: 'ร่วมสนับสนุน',
+          font: `600 ${subFontSize}px "Prompt", sans-serif`,
+          lineH: subFontSize * 1.42,
+          extraTop: nameLines.length > 1 ? Math.round(10 * scale) : 0,
+        },
+        ...titleLines.map((line) => ({
+          text: line,
+          font: `600 ${titleFontSize}px "Prompt", sans-serif`,
+          lineH: titleFontSize * 1.32,
+        })),
+        {
+          text: amountText,
+          font: `700 ${amountFontSize}px "Prompt", sans-serif`,
+          lineH: amountFontSize * 1.48,
+          extraTop: Math.round(10 * scale),
+        },
+      ];
+
+      totalH = items.reduce((sum, it) => sum + it.lineH + (it.extraTop || 0), 0);
+      if (totalH <= maxBoxHeight) break;
+      scale -= 0.05;
+    }
+
     let y = boxCenterY - totalH / 2;
 
     ctx.fillStyle = textColor;
@@ -716,7 +815,7 @@
     for (const item of items) {
       y += item.extraTop || 0;
       ctx.font = item.font;
-      ctx.fillText(item.text, centerX, y + item.lineH / 2);
+      ctx.fillText(item.text, centerX, y + item.lineH / 2, maxTextWidth);
       y += item.lineH;
     }
 
