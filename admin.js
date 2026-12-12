@@ -216,13 +216,19 @@
         .map(
           (s) => `
           <li class="supporter-item">
-            <div>
+            <div class="supporter-info">
               <div class="supporter-name">${escapeHtml(s.name)}</div>
               <div class="supporter-time">${escapeHtml(window.DataStore.formatThaiDateTime(s.time))}</div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px;">
+            <div class="supporter-right">
               <span class="supporter-amount">+${formatNumber(s.amount)} ฿</span>
-              <button type="button" class="btn-card-text" data-card-id="${escapeHtml(s.id)}">การ์ดขอบคุณ</button>
+              <button type="button" class="btn-card-icon" data-card-id="${escapeHtml(s.id)}" title="สร้างการ์ดขอบคุณ" aria-label="สร้างการ์ดขอบคุณ">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <circle cx="8.5" cy="9.5" r="1.5"></circle>
+                  <path d="M21 15l-5-5L5 20"></path>
+                </svg>
+              </button>
               <button type="button" class="btn-danger-text" data-delete-id="${escapeHtml(s.id)}">ลบ</button>
             </div>
           </li>

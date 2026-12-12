@@ -211,7 +211,7 @@
         .map(
           (s) => `
           <li class="supporter-item">
-            <div>
+            <div class="supporter-info">
               <div class="supporter-name">${escapeHtml(s.name)}</div>
               <div class="supporter-time">${escapeHtml(window.DataStore.formatThaiDateTime(s.time))}</div>
             </div>
